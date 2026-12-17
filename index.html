@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>周之面包 Congee Bread</title>
+<meta name="description" content="Fresh bakes and friends' reviews">
+<meta name="theme-color" content="#3b2414">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="周之面包">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="topbar">
+      <img src="icons/icon-192.png" alt="" class="logo">
+      <div class="lang-seg" role="group" aria-label="Language">
+        <button type="button" data-lang="zh" aria-pressed="false">简</button>
+        <button type="button" data-lang="zht" aria-pressed="false">繁</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      </div>
+    </div>
+    <h1 id="title">周之面包</h1>
+    <p id="subtitle" class="sub"></p>
+    <p id="tagline" class="tagline"></p>
+    <div id="stats" class="stats"></div>
+    <button id="newBread" class="btn accent" type="button" hidden></button>
+  </div>
+</header>
+
+<div id="demoNote" class="demo" hidden></div>
+
+<main class="wrap">
+  <div id="grid" class="grid"></div>
+  <p id="empty" class="empty" hidden></p>
+</main>
+
+<footer class="wrap foot">
+  <button id="install" class="link" type="button" hidden></button>
+  <button id="loginBtn" class="link" type="button" hidden></button>
+</footer>
+
+<!-- 面包详情 / Bread detail -->
+<dialog id="detail" class="sheet">
+  <button class="x" type="button" data-close aria-label="close">×</button>
+  <div id="detailBody"></div>
+</dialog>
+
+<!-- 登录 / Login -->
+<dialog id="login" class="sheet small">
+  <form id="loginForm">
+    <h2 data-t="login"></h2>
+    <p id="demoLoginHint" class="hint" hidden></p>
+    <label><span data-t="email"></span><input id="email" type="email" autocomplete="username" required></label>
+    <label><span data-t="password"></span><input id="password" type="password" autocomplete="current-password" required></label>
+    <div class="row">
+      <button type="button" class="btn ghost" data-close data-t="cancel"></button>
+      <button type="submit" class="btn accent" data-t="signIn"></button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 发布/编辑面包 / Bread editor -->
+<dialog id="editor" class="sheet">
+  <form id="editorForm">
+    <h2 id="editorTitle"></h2>
+    <div class="field">
+      <span class="lbl" data-t="photos"></span>
+      <div id="phGrid" class="ph-grid"></div>
+      <p class="hint" data-t="photoHint"></p>
+    </div>
+    <div class="two">
+      <label><span data-t="nameZh"></span><input id="nameZh" maxlength="60"></label>
+      <label><span data-t="nameEn"></span><input id="nameEn" maxlength="60"></label>
+    </div>
+    <div class="two">
+      <label><span data-t="bakedOn"></span><input id="bakedOn" type="date"></label>
+      <label><span data-t="tags"></span><input id="tags" maxlength="120"></label>
+    </div>
+    <div class="field">
+      <div class="intro-head">
+        <span class="lbl" data-t="intro"></span>
+        <div class="seg" role="group">
+          <button type="button" id="edZh" data-t="fillZh" aria-pressed="true"></button>
+          <button type="button" id="edEn" data-t="fillEn" aria-pressed="false"></button>
+        </div>
+      </div>
+      <p class="hint" data-t="introHint"></p>
+    </div>
+    <div id="sections" class="sections"></div>
+    <div class="row sticky-save">
+      <button type="button" class="btn ghost" data-close data-t="cancel"></button>
+      <button type="submit" class="btn accent" id="saveBtn" data-t="save"></button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 确认框 / Confirm -->
+<dialog id="confirm" class="sheet small">
+  <p id="confirmMsg"></p>
+  <div class="row">
+    <button type="button" class="btn ghost" id="confirmNo" data-t="cancel"></button>
+    <button type="button" class="btn danger" id="confirmYes" data-t="delete"></button>
+  </div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
