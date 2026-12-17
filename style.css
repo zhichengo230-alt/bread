@@ -31,7 +31,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* Hero */
 .hero { background: var(--crust); color: #fff6ea; padding: calc(14px + env(safe-area-inset-top)) 0 34px; }
 .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 26px; }
-.logo { width: 44px; height: 44px; border-radius: 11px; }
+.logo { width: 64px; height: 64px; border-radius: 12px; }
 .hero h1 { font-size: clamp(32px, 7vw, 52px); line-height: 1.05; margin: 0 0 8px; letter-spacing: -0.01em; font-weight: 800; }
 .tagline { margin: -12px 0 20px; font-size: 15px; font-style: italic; color: var(--gold); }
 .sub { margin: 0 0 20px; font-size: 17px; color: #f0dcc4; }
