@@ -1,10 +1,10 @@
 -- 在 Supabase → SQL Editor 中整段运行。
--- 运行前只需改一处：把下面的 YOUR_EMAIL@example.com 换成你自己的登录邮箱。
+-- 烘焙师邮箱已填好（zhichengo230@gmail.com），直接整段运行即可。
 
 -- 1. 谁是烘焙师（只有这个邮箱能发布、编辑、删除）
 create or replace function public.is_owner() returns boolean
 language sql stable as $$
-  select lower(coalesce(auth.jwt() ->> 'email', '')) = lower('YOUR_EMAIL@example.com')
+  select lower(coalesce(auth.jwt() ->> 'email', '')) = lower('zhichengo230@gmail.com')
 $$;
 
 -- 2. 面包

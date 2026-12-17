@@ -2,8 +2,8 @@
 // 按 README 的步骤在 Supabase 建好项目后，把下面两项填上。
 // 两项都留空时，网站以"示例模式"运行，数据只存在当前浏览器里。
 window.BAKERY_CONFIG = {
-  supabaseUrl: "",      // 例如 https://abcdefgh.supabase.co
-  supabaseAnonKey: "",  // Supabase → Project Settings → API → anon public key
+  supabaseUrl: "https://wyqiftcfixhtbvypyjfs.supabase.co",      // 例如 https://abcdefgh.supabase.co
+  supabaseAnonKey: "sb_publishable_r67AvRq1Z6LQY0hRzi7tyw_utYeyRc4",  // Supabase → Project Settings → API Keys → Publishable key（sb_publishable_ 开头；旧项目叫 anon public key）
 
   // 网站标题，可以随意改
   title:    { zh: "周之面包", zht: "周之麵包", en: "Congee Bread" },
