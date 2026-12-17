@@ -23,12 +23,12 @@
    - 邮箱填**刚才写进 SQL 的同一个邮箱**，再设一个密码
    - 勾选 **Auto Confirm User**
 5. 关闭公开注册：**Authentication** → **Sign In / Providers**（或 Settings），把 **Allow new users to sign up** 关掉，保存。
-6. 拿到连接信息，复制两项：
-   - **Project URL**，如 `https://abcdefgh.supabase.co`：在项目首页点 **Connect**，或 **Project Settings → Data API** 里能找到
-   - **Publishable key**，以 `sb_publishable_` 开头：在 **Project Settings → API Keys** 里（旧项目叫 anon public key，以 `eyJ` 开头，两种都能用）
+6. 拿到连接信息：**Project Settings** → **API**（或 **Data API** / **API Keys**），复制两项：
+   - **Project URL**，如 `https://abcdefgh.supabase.co`
+   - **anon public** key，一长串以 `eyJ` 开头的字符
 7. 用文本编辑器打开 `config.js`，把这两项分别填进 `supabaseUrl` 和 `supabaseAnonKey` 的引号里。想改网站标题的话，也在这个文件里改。
 
-> Publishable key（anon key）本来就是公开用的，放进网页没问题；真正的权限由第 3 步的访问规则控制：只有你的邮箱能发布和删除，其他人只能看和写评价。
+> anon key 本来就是公开用的，放进网页没问题；真正的权限由第 3 步的访问规则控制：只有你的邮箱能发布和删除，其他人只能看和写评价。
 
 ## 第二步　放到 GitHub Pages（约 10 分钟）
 

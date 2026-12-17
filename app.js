@@ -101,7 +101,7 @@ const photoDataPaths = (b) => (Array.isArray(b.photos) && b.photos.length ? b.ph
 /* ---------- 数据层 / Data layer ---------- */
 let sb = null;
 async function supaStore() {
-  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");
   sb = createClient(C.supabaseUrl, C.supabaseAnonKey);
   const bucket = C.bucket || "bread-photos";
   const ok = ({ data, error }) => { if (error) throw error; return data; };
