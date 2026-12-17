@@ -14,7 +14,7 @@ const T = {
     cancel: "取消", save: "保存", delete: "删除", edit: "编辑",
     nameZh: "中文名", nameEn: "英文名", bakedOn: "出炉日期", tags: "标签（用逗号分隔）",
     photos: "照片", addPhoto: "添加照片", cover: "封面", setCover: "设为封面", removePhoto: "移除",
-    photoHint: "最多 8 张，第一张是封面。可以拍外观、切面、制作过程。", tooMany: "最多 8 张照片",
+    photoHint: "最多 8 张，第一张是封面。可以拍外观、切面、制作过程。", tooMany: "最多 8 张照片", converting: "正在转换 HEIC 照片…", photoFail: "有照片读取失败，请换成 JPG 或 PNG 再试",
     intro: "介绍", introHint: "中文和英文分开填写；某一栏只填了一种语言时，另一种语言的界面会显示已填写的那一版。",
     fillZh: "中文", fillEn: "English",
     empty: "还没有面包。登录后发布第一款吧。", thanks: "谢谢你的评价！", needRating: "请先选择星级",
@@ -33,7 +33,7 @@ const T = {
     cancel: "取消", save: "儲存", delete: "刪除", edit: "編輯",
     nameZh: "中文名", nameEn: "英文名", bakedOn: "出爐日期", tags: "標籤（用逗號分隔）",
     photos: "照片", addPhoto: "新增照片", cover: "封面", setCover: "設為封面", removePhoto: "移除",
-    photoHint: "最多 8 張，第一張是封面。可以拍外觀、切面、製作過程。", tooMany: "最多 8 張照片",
+    photoHint: "最多 8 張，第一張是封面。可以拍外觀、切面、製作過程。", tooMany: "最多 8 張照片", converting: "正在轉換 HEIC 照片…", photoFail: "有照片讀取失敗，請換成 JPG 或 PNG 再試",
     intro: "介紹", introHint: "中文和英文分開填寫；某一欄只填了一種語言時，另一種語言的介面會顯示已填寫的那一版。",
     fillZh: "中文", fillEn: "English",
     empty: "還沒有麵包。登入後發布第一款吧。", thanks: "謝謝你的評價！", needRating: "請先選擇星級",
@@ -52,7 +52,7 @@ const T = {
     cancel: "Cancel", save: "Save", delete: "Delete", edit: "Edit",
     nameZh: "Chinese name", nameEn: "English name", bakedOn: "Baked on", tags: "Tags (comma separated)",
     photos: "Photos", addPhoto: "Add photos", cover: "Cover", setCover: "Make cover", removePhoto: "Remove",
-    photoHint: "Up to 8. The first one is the cover. Try the outside, the crumb, the process.", tooMany: "Up to 8 photos",
+    photoHint: "Up to 8. The first one is the cover. Try the outside, the crumb, the process.", tooMany: "Up to 8 photos", converting: "Converting HEIC photos…", photoFail: "A photo couldn\u2019t be read. Please try a JPG or PNG.",
     intro: "About this bake", introHint: "Fill Chinese and English separately. If a section has only one language, both views show that version.",
     fillZh: "中文", fillEn: "English",
     empty: "No bakes yet. Log in to post the first one.", thanks: "Thanks for your review!", needRating: "Please pick a star rating",
@@ -101,7 +101,7 @@ const photoDataPaths = (b) => (Array.isArray(b.photos) && b.photos.length ? b.ph
 /* ---------- 数据层 / Data layer ---------- */
 let sb = null;
 async function supaStore() {
-  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
   sb = createClient(C.supabaseUrl, C.supabaseAnonKey);
   const bucket = C.bucket || "bread-photos";
   const ok = ({ data, error }) => { if (error) throw error; return data; };
@@ -262,16 +262,41 @@ function ask(msg) {
   });
 }
 
+const isHeic = (f) => /hei[cf]/i.test(f.type || "") || /\.(heic|heif)$/i.test(f.name || "");
+
+// HEIC 转 JPG：只在需要时加载转换库 / load the HEIC converter only when needed
+function loadHeic() {
+  if (window.heic2any) return Promise.resolve();
+  if (loadHeic.p) return loadHeic.p;
+  loadHeic.p = new Promise((res, rej) => {
+    const sc = document.createElement("script"); sc.src = "vendor/heic2any.min.js";
+    sc.onload = () => res(); sc.onerror = () => { loadHeic.p = null; rej(new Error("heic loader")); };
+    document.head.appendChild(sc);
+  });
+  return loadHeic.p;
+}
+
+async function decode(file) {
+  try { return await createImageBitmap(file); }
+  catch (e) {
+    if (!isHeic(file)) throw e;
+    await loadHeic(); // Chrome 等浏览器读不了 HEIC，先转成 JPG / convert first
+    let out = await window.heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
+    if (Array.isArray(out)) out = out[0];
+    return await createImageBitmap(out);
+  }
+}
+
+// 返回压缩后的 JPG；读不了就返回 null / resized JPEG, or null if unreadable
 async function resizeImage(file, max) {
   try {
-    const bmp = await createImageBitmap(file);
+    const bmp = await decode(file);
     const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");
     c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-    const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", DEMO ? 0.78 : 0.85));
-    return blob || file;
-  } catch { return file; } // 无法解码时上传原图 / fall back to original
+    return await new Promise((r) => c.toBlob(r, "image/jpeg", DEMO ? 0.78 : 0.85));
+  } catch (e) { console.error(e); return null; }
 }
 
 /* ---------- 渲染 / Render ---------- */
@@ -433,7 +458,7 @@ function renderPhotoGrid() {
       <button type="button" class="ph-x" data-rm="${i}" aria-label="${esc(t("removePhoto"))}">×</button>
     </div>`).join("");
   const add = editPhotos.length < MAX_PHOTOS
-    ? `<label class="ph ph-add"><span>＋<br>${esc(t("addPhoto"))}</span><input id="photo" type="file" accept="image/*" multiple></label>` : "";
+    ? `<label class="ph ph-add"><span>＋<br>${esc(t("addPhoto"))}</span><input id="photo" type="file" accept="image/*,.heic,.heif" multiple></label>` : "";
   $("phGrid").innerHTML = tiles + add;
 }
 
@@ -493,11 +518,16 @@ function bind() {
     if (e.target.id !== "photo") return;
     const files = [...e.target.files];
     if (editPhotos.length + files.length > MAX_PHOTOS) toast(t("tooMany"));
-    for (const f of files.slice(0, MAX_PHOTOS - editPhotos.length)) {
+    const take = files.slice(0, MAX_PHOTOS - editPhotos.length);
+    if (take.some(isHeic)) toast(t("converting"));
+    let bad = 0;
+    for (const f of take) {
       const blob = await resizeImage(f, DEMO ? 800 : 1600);
+      if (!blob) { bad++; continue; }
       editPhotos.push({ blob, url: URL.createObjectURL(blob) });
     }
     renderPhotoGrid();
+    if (bad) toast(t("photoFail"));
   });
   $("phGrid").addEventListener("click", (e) => {
     const rm = e.target.closest("[data-rm]"), cv = e.target.closest("[data-cover]");
