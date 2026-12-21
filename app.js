@@ -18,7 +18,7 @@ const T = {
     intro: "介绍", introHint: "中文和英文分开填写；某一栏只填了一种语言时，另一种语言的界面会显示已填写的那一版。",
     fillZh: "中文", fillEn: "English",
     empty: "还没有面包。登录后发布第一款吧。", thanks: "谢谢你的评价！", needRating: "请先选择星级",
-    needName: "请填写名字", needBreadName: "请至少填写一个名字",
+    needName: "请填写名字", reply: "回复", writeReply: "写下你的回复…", baker: "店主", confirmReply: "确定删除这条回复吗？", replied: "已回复", needReplyBody: "请写点内容", needBreadName: "请至少填写一个名字",
     confirmBread: "确定删除这款面包和它的所有评价吗？", confirmReview: "确定删除这条评价吗？",
     loginFailed: "登录失败，请检查邮箱和密码", saved: "已保存", deleted: "已删除", error: "出错了，请稍后再试",
     loadFailed: "暂时连不上数据库，请稍后刷新。", saving: "保存中…", install: "添加到主屏幕",
@@ -37,7 +37,7 @@ const T = {
     intro: "介紹", introHint: "中文和英文分開填寫；某一欄只填了一種語言時，另一種語言的介面會顯示已填寫的那一版。",
     fillZh: "中文", fillEn: "English",
     empty: "還沒有麵包。登入後發布第一款吧。", thanks: "謝謝你的評價！", needRating: "請先選擇星級",
-    needName: "請填寫名字", needBreadName: "請至少填寫一個名字",
+    needName: "請填寫名字", reply: "回覆", writeReply: "寫下你的回覆…", baker: "店主", confirmReply: "確定刪除這則回覆嗎？", replied: "已回覆", needReplyBody: "請寫點內容", needBreadName: "請至少填寫一個名字",
     confirmBread: "確定刪除這款麵包和它的所有評價嗎？", confirmReview: "確定刪除這條評價嗎？",
     loginFailed: "登入失敗，請檢查電子郵件和密碼", saved: "已儲存", deleted: "已刪除", error: "出錯了，請稍後再試",
     loadFailed: "暫時連不上資料庫，請稍後重新整理。", saving: "儲存中…", install: "加入主畫面",
@@ -56,7 +56,7 @@ const T = {
     intro: "About this bake", introHint: "Fill Chinese and English separately. If a section has only one language, both views show that version.",
     fillZh: "中文", fillEn: "English",
     empty: "No bakes yet. Log in to post the first one.", thanks: "Thanks for your review!", needRating: "Please pick a star rating",
-    needName: "Please enter your name", needBreadName: "Please enter at least one name",
+    needName: "Please enter your name", reply: "Reply", writeReply: "Write a reply…", baker: "Baker", confirmReply: "Delete this reply?", replied: "Reply posted", needReplyBody: "Please write something", needBreadName: "Please enter at least one name",
     confirmBread: "Delete this bake and all its reviews?", confirmReview: "Delete this review?",
     loginFailed: "Login failed. Check your email and password.", saved: "Saved", deleted: "Deleted", error: "Something went wrong. Please try again.",
     loadFailed: "Can't reach the database right now. Please refresh later.", saving: "Saving…", install: "Add to home screen",
@@ -113,8 +113,13 @@ async function supaStore() {
       return rows.map((b) => ({ ...b, nrev: (b.reviews || []).length, ratings: (b.reviews || []).map((r) => r.rating).filter((x) => x != null) }));
     },
     async reviews(id) {
-      return ok(await sb.from("reviews").select("*").eq("bread_id", id).order("created_at", { ascending: false }));
+      // 带上回复；回复表还没建好时退回只读评价 / include replies; fall back if the table isn't there yet
+      const q = (sel) => sb.from("reviews").select(sel).eq("bread_id", id).order("created_at", { ascending: false });
+      const withReplies = await q("*, replies(*)");
+      return withReplies.error ? ok(await q("*")) : withReplies.data;
     },
+    async addReply(r) { ok(await sb.from("replies").insert(r)); },
+    async delReply(id) { ok(await sb.from("replies").delete().eq("id", id)); },
     async addReview(r) { ok(await sb.from("reviews").insert(r)); },
     async delReview(id) { ok(await sb.from("reviews").delete().eq("id", id)); },
     // items: [{path}] 已有照片 / existing, [{blob}] 新照片 / new, in display order
@@ -150,6 +155,7 @@ async function supaStore() {
         sb.channel("bakery")
           .on("postgres_changes", { event: "*", schema: "public", table: "reviews" }, cb)
           .on("postgres_changes", { event: "*", schema: "public", table: "breads" }, cb)
+          .on("postgres_changes", { event: "*", schema: "public", table: "replies" }, cb)
           .subscribe();
       } catch { /* realtime is optional */ }
     },
@@ -203,7 +209,13 @@ function demoStore() {
         .sort((x, y) => (y.baked_on || "").localeCompare(x.baked_on || "") || (y.created_at || "").localeCompare(x.created_at || ""))
         .map((b) => { const rs = db.reviews.filter((r) => r.bread_id === b.id); return { ...b, nrev: rs.length, ratings: rs.map((r) => r.rating).filter((x) => x != null) }; });
     },
-    async reviews(id) { return db.reviews.filter((r) => r.bread_id === id).sort((x, y) => (y.created_at || "").localeCompare(x.created_at || "")); },
+    async reviews(id) {
+      const reps = db.replies || [];
+      return db.reviews.filter((r) => r.bread_id === id).sort((x, y) => (y.created_at || "").localeCompare(x.created_at || ""))
+        .map((r) => ({ ...r, replies: reps.filter((p) => p.review_id === r.id) }));
+    },
+    async addReply(r) { (db.replies ||= []).push({ ...r, id: uid(), by_owner: authed, created_at: new Date().toISOString() }); persist(); },
+    async delReply(id) { db.replies = (db.replies || []).filter((p) => p.id !== id); persist(); },
     async addReview(r) { db.reviews.push({ ...r, id: uid(), created_at: new Date().toISOString() }); persist(); },
     async delReview(id) { db.reviews = db.reviews.filter((r) => r.id !== id); persist(); },
     async saveBread(b, items) {
@@ -225,6 +237,7 @@ function demoStore() {
 }
 
 /* ---------- 状态 / State ---------- */
+let replyOpen = null, replyDraft = { name: "", body: "" };
 let store, breads = [], owner = false, openId = null, editing = null, editPhotos = [], myRating = 0, edLang = "zh";
 
 /* ---------- 工具 / Helpers ---------- */
@@ -409,7 +422,8 @@ async function openDetail(id, keepForm = false) {
         ${reviews.length ? reviews.map((r) => `<li>
           <div class="r-head"><span class="r-name">${esc(rname(r.name))}</span>${r.rating != null ? `<span class="rate" aria-label="${esc(r.rating)}/5">${starStr(r.rating)}</span>` : ""}<span class="r-date">${esc(fmtDate(r.created_at))}</span>
           ${owner ? `<button class="link r-del" type="button" data-del="${esc(r.id)}">${esc(t("delete"))}</button>` : ""}</div>
-          ${r.body ? `<p>${esc(r.body)}</p>` : ""}</li>`).join("") : `<li class="muted">${esc(t("noReviews"))}</li>`}
+          ${r.body ? `<p>${esc(r.body)}</p>` : ""}
+          ${renderReplies(r)}</li>`).join("") : `<li class="muted">${esc(t("noReviews"))}</li>`}
       </ul>
     </div>`;
   const track = $("gTrack");
@@ -427,6 +441,23 @@ function goSlide(delta) {
   const n = tr.children.length, i = Math.max(0, Math.min(n - 1, galleryIndex() + delta));
   tr.scrollTo({ left: i * tr.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
+
+// 评价下的回复 / replies under a review
+function renderReplies(r) {
+  const list = [...(r.replies || [])].sort((a, b) => (a.created_at || "").localeCompare(b.created_at || ""));
+  const items = list.map((p) => `<li class="${p.by_owner ? "by-owner" : ""}">
+      <div class="r-head"><span class="r-name">${esc(rname(p.name))}</span>${p.by_owner ? `<span class="badge">${esc(t("baker"))}</span>` : ""}<span class="r-date">${esc(fmtDate(p.created_at))}</span>
+      ${owner ? `<button class="link r-del" type="button" data-delrep="${esc(p.id)}">${esc(t("delete"))}</button>` : ""}</div>
+      <p>${esc(p.body)}</p></li>`).join("");
+  const form = replyOpen === r.id ? `
+    <form class="reply-form" data-rid="${esc(r.id)}">
+      <input class="rp-name" maxlength="40" placeholder="${esc(t("yourName"))}" value="${esc(replyDraft.name)}" autocomplete="nickname">
+      <textarea class="rp-body" rows="2" maxlength="1000" placeholder="${esc(t("writeReply"))}">${esc(replyDraft.body)}</textarea>
+      <div class="row"><button type="button" class="btn ghost" data-cancelreply>${esc(t("cancel"))}</button><button type="submit" class="btn accent">${esc(t("reply"))}</button></div>
+    </form>` : `<button class="link r-reply" type="button" data-reply="${esc(r.id)}">${esc(t("reply"))}</button>`;
+  return `${items ? `<ul class="replies">${items}</ul>` : ""}${form}`;
+}
+const savedName = () => { try { return localStorage.getItem(owner ? "bakery-owner-name" : "bakery-name") || (owner ? "周之 / Zhou" : ""); } catch { return owner ? "周之 / Zhou" : ""; } };
 
 function setStars(n) {
   myRating = n;
@@ -493,7 +524,7 @@ function bind() {
   document.querySelectorAll("[data-lang]").forEach((btn) => (btn.onclick = () => setLang(btn.dataset.lang)));
   $("grid").onclick = (e) => { const c = e.target.closest(".card"); if (c) openDetail(c.dataset.id); };
   document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
-  $("detail").addEventListener("close", () => (openId = null));
+  $("detail").addEventListener("close", () => { openId = null; replyOpen = null; });
   $("detail").addEventListener("keydown", (e) => {
     if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key === "ArrowLeft") goSlide(-1);
@@ -567,13 +598,46 @@ function bind() {
       try { await store.delBread(b); $("detail").close(); toast(t("deleted")); refresh(); } catch (err) { console.error(err); toast(t("error")); }
       return;
     }
+    const rb = e.target.closest("[data-reply]");
+    if (rb) {
+      replyOpen = rb.dataset.reply; replyDraft = { name: savedName(), body: "" };
+      await openDetail(openId, true);
+      document.querySelector(".reply-form .rp-body")?.focus();
+      return;
+    }
+    if (e.target.closest("[data-cancelreply]")) { replyOpen = null; return openDetail(openId, true); }
+    const dr = e.target.closest("[data-delrep]");
+    if (dr) {
+      if (!(await ask(t("confirmReply")))) return;
+      try { await store.delReply(dr.dataset.delrep); toast(t("deleted")); refresh(); } catch (err) { console.error(err); toast(t("error")); }
+      return;
+    }
     const del = e.target.closest("[data-del]");
     if (del) {
       if (!(await ask(t("confirmReview")))) return;
       try { await store.delReview(del.dataset.del); toast(t("deleted")); refresh(); } catch (err) { console.error(err); toast(t("error")); }
     }
   });
+  // 记住正在写的回复，实时刷新时不丢 / keep the reply draft across live refreshes
+  $("detailBody").addEventListener("input", (e) => {
+    if (e.target.classList.contains("rp-name")) replyDraft.name = e.target.value;
+    if (e.target.classList.contains("rp-body")) replyDraft.body = e.target.value;
+  });
   $("detailBody").addEventListener("submit", async (e) => {
+    if (e.target.classList.contains("reply-form")) {
+      e.preventDefault();
+      const f = e.target, name = f.querySelector(".rp-name").value.trim(), body = f.querySelector(".rp-body").value.trim();
+      if (!name) return toast(t("needName"));
+      if (!body) return toast(t("needReplyBody"));
+      const btn = f.querySelector("[type=submit]"); btn.disabled = true;
+      try {
+        await store.addReply({ review_id: f.dataset.rid, name, body });
+        try { localStorage.setItem(owner ? "bakery-owner-name" : "bakery-name", name); } catch {}
+        replyOpen = null; replyDraft = { name: "", body: "" }; toast(t("replied"));
+        await refresh();
+      } catch (err) { console.error(err); toast(t("error")); btn.disabled = false; }
+      return;
+    }
     if (e.target.id !== "reviewForm") return;
     e.preventDefault();
     const name = $("rName").value.trim(), body = $("rBody").value.trim();

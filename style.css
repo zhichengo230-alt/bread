@@ -168,3 +168,13 @@ form[data-edlang="zh"] .ed-en, form[data-edlang="en"] .ed-zh { display: none; }
 .sticky-save { position: sticky; bottom: 0; background: var(--card); padding-block: 12px calc(12px + env(safe-area-inset-bottom)); margin-bottom: -20px; border-top: 1px solid var(--line); }
 .sec-list li.grp { list-style: none; margin: 8px 0 0 -1.4em; font-weight: 700; }
 .sec-list li.grp:first-child { margin-top: 0; }
+
+/* Replies */
+.replies { list-style: none; margin: 10px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: grid; gap: 10px; }
+.replies li { border: 0; padding: 0; }
+.replies .by-owner .r-name { color: var(--crust-2); }
+@media (prefers-color-scheme: dark) { .replies .by-owner .r-name { color: var(--gold); } }
+.badge { background: var(--gold); color: #2a1708; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; }
+.r-reply { min-height: 36px; padding: 6px 0; font-size: 14px; }
+.reply-form { margin-top: 10px; display: grid; gap: 8px; background: var(--field); border-radius: 12px; padding: 12px; }
+.reply-form input, .reply-form textarea { background: var(--card); }
