@@ -457,7 +457,8 @@ function renderReplies(r) {
     </form>` : `<button class="link r-reply" type="button" data-reply="${esc(r.id)}">${esc(t("reply"))}</button>`;
   return `${items ? `<ul class="replies">${items}</ul>` : ""}${form}`;
 }
-const savedName = () => { try { return localStorage.getItem(owner ? "bakery-owner-name" : "bakery-name") || (owner ? "周之 / Zhou" : ""); } catch { return owner ? "周之 / Zhou" : ""; } };
+const OWNER_NAME = "粥汁"; // 店主回复时默认的名字 / default name for the baker's replies
+const savedName = () => { try { return localStorage.getItem(owner ? "bakery-owner-name-v2" : "bakery-name") || (owner ? OWNER_NAME : ""); } catch { return owner ? OWNER_NAME : ""; } };
 
 function setStars(n) {
   myRating = n;
@@ -632,7 +633,7 @@ function bind() {
       const btn = f.querySelector("[type=submit]"); btn.disabled = true;
       try {
         await store.addReply({ review_id: f.dataset.rid, name, body });
-        try { localStorage.setItem(owner ? "bakery-owner-name" : "bakery-name", name); } catch {}
+        try { localStorage.setItem(owner ? "bakery-owner-name-v2" : "bakery-name", name); } catch {}
         replyOpen = null; replyDraft = { name: "", body: "" }; toast(t("replied"));
         await refresh();
       } catch (err) { console.error(err); toast(t("error")); btn.disabled = false; }
