@@ -18,7 +18,7 @@ const T = {
     intro: "介绍", introHint: "中文和英文分开填写；某一栏只填了一种语言时，另一种语言的界面会显示已填写的那一版。",
     fillZh: "中文", fillEn: "English",
     empty: "还没有面包。登录后发布第一款吧。", thanks: "谢谢你的评价！", needRating: "请先选择星级",
-    needName: "请填写名字", reply: "回复", writeReply: "写下你的回复…", baker: "店主", confirmReply: "确定删除这条回复吗？", replied: "已回复", needReplyBody: "请写点内容", needBreadName: "请至少填写一个名字",
+    needName: "请填写名字", reply: "回复", addRvPhoto: "＋ 附照片", rvPhotoHint: "可附最多 3 张照片", rvTooMany: "最多 3 张照片", photoOf: "照片", writeReply: "写下你的回复…", baker: "店主", confirmReply: "确定删除这条回复吗？", replied: "已回复", needReplyBody: "请写点内容", needBreadName: "请至少填写一个名字",
     confirmBread: "确定删除这款面包和它的所有评价吗？", confirmReview: "确定删除这条评价吗？",
     loginFailed: "登录失败，请检查邮箱和密码", saved: "已保存", deleted: "已删除", error: "出错了，请稍后再试",
     loadFailed: "暂时连不上数据库，请稍后刷新。", saving: "保存中…", install: "添加到主屏幕",
@@ -37,7 +37,7 @@ const T = {
     intro: "介紹", introHint: "中文和英文分開填寫；某一欄只填了一種語言時，另一種語言的介面會顯示已填寫的那一版。",
     fillZh: "中文", fillEn: "English",
     empty: "還沒有麵包。登入後發布第一款吧。", thanks: "謝謝你的評價！", needRating: "請先選擇星級",
-    needName: "請填寫名字", reply: "回覆", writeReply: "寫下你的回覆…", baker: "店主", confirmReply: "確定刪除這則回覆嗎？", replied: "已回覆", needReplyBody: "請寫點內容", needBreadName: "請至少填寫一個名字",
+    needName: "請填寫名字", reply: "回覆", addRvPhoto: "＋ 附照片", rvPhotoHint: "可附最多 3 張照片", rvTooMany: "最多 3 張照片", photoOf: "照片", writeReply: "寫下你的回覆…", baker: "店主", confirmReply: "確定刪除這則回覆嗎？", replied: "已回覆", needReplyBody: "請寫點內容", needBreadName: "請至少填寫一個名字",
     confirmBread: "確定刪除這款麵包和它的所有評價嗎？", confirmReview: "確定刪除這條評價嗎？",
     loginFailed: "登入失敗，請檢查電子郵件和密碼", saved: "已儲存", deleted: "已刪除", error: "出錯了，請稍後再試",
     loadFailed: "暫時連不上資料庫，請稍後重新整理。", saving: "儲存中…", install: "加入主畫面",
@@ -56,7 +56,7 @@ const T = {
     intro: "About this bake", introHint: "Fill Chinese and English separately. If a section has only one language, both views show that version.",
     fillZh: "中文", fillEn: "English",
     empty: "No bakes yet. Log in to post the first one.", thanks: "Thanks for your review!", needRating: "Please pick a star rating",
-    needName: "Please enter your name", reply: "Reply", writeReply: "Write a reply…", baker: "Baker", confirmReply: "Delete this reply?", replied: "Reply posted", needReplyBody: "Please write something", needBreadName: "Please enter at least one name",
+    needName: "Please enter your name", reply: "Reply", addRvPhoto: "+ Add photos", rvPhotoHint: "Up to 3 photos", rvTooMany: "Up to 3 photos", photoOf: "Photo", writeReply: "Write a reply…", baker: "Baker", confirmReply: "Delete this reply?", replied: "Reply posted", needReplyBody: "Please write something", needBreadName: "Please enter at least one name",
     confirmBread: "Delete this bake and all its reviews?", confirmReview: "Delete this review?",
     loginFailed: "Login failed. Check your email and password.", saved: "Saved", deleted: "Deleted", error: "Something went wrong. Please try again.",
     loadFailed: "Can't reach the database right now. Please refresh later.", saving: "Saving…", install: "Add to home screen",
@@ -120,8 +120,19 @@ async function supaStore() {
     },
     async addReply(r) { ok(await sb.from("replies").insert(r)); },
     async delReply(id) { ok(await sb.from("replies").delete().eq("id", id)); },
-    async addReview(r) { ok(await sb.from("reviews").insert(r)); },
-    async delReview(id) { ok(await sb.from("reviews").delete().eq("id", id)); },
+    // 评价可附照片：先传照片，再存评价 / upload review photos first, then save the review
+    async addReview(r, blobs = []) {
+      const paths = [];
+      try {
+        for (const b of blobs) {
+          const p = `reviews/${crypto.randomUUID()}.jpg`;
+          ok(await sb.storage.from(bucket).upload(p, b, { contentType: "image/jpeg", cacheControl: "31536000" }));
+          paths.push(p);
+        }
+        ok(await sb.from("reviews").insert(paths.length ? { ...r, photos: paths } : r));
+      } catch (e) { await removeFiles(paths); throw e; }
+    },
+    async delReview(r) { ok(await sb.from("reviews").delete().eq("id", r.id)); await removeFiles(r.photos || []); },
     // items: [{path}] 已有照片 / existing, [{blob}] 新照片 / new, in display order
     async saveBread(b, items) {
       const final = [], uploaded = [];
@@ -216,8 +227,11 @@ function demoStore() {
     },
     async addReply(r) { (db.replies ||= []).push({ ...r, id: uid(), by_owner: authed, created_at: new Date().toISOString() }); persist(); },
     async delReply(id) { db.replies = (db.replies || []).filter((p) => p.id !== id); persist(); },
-    async addReview(r) { db.reviews.push({ ...r, id: uid(), created_at: new Date().toISOString() }); persist(); },
-    async delReview(id) { db.reviews = db.reviews.filter((r) => r.id !== id); persist(); },
+    async addReview(r, blobs = []) {
+      const photos = []; for (const b of blobs) photos.push(await toDataURL(b));
+      db.reviews.push({ ...r, photos, id: uid(), created_at: new Date().toISOString() }); persist();
+    },
+    async delReview(r) { db.reviews = db.reviews.filter((x) => x.id !== r.id); persist(); },
     async saveBread(b, items) {
       const photos = [];
       for (const it of items) photos.push(it.path || (await toDataURL(it.blob)));
@@ -237,6 +251,7 @@ function demoStore() {
 }
 
 /* ---------- 状态 / State ---------- */
+let rvPhotos = [], shownReviews = [];
 let replyOpen = null, replyDraft = { name: "", body: "" };
 let store, breads = [], owner = false, openId = null, editing = null, editPhotos = [], myRating = 0, edLang = "zh";
 
@@ -383,6 +398,8 @@ async function openDetail(id, keepForm = false) {
   if (!b) return;
   openId = id;
   const reviews = await store.reviews(id).catch(() => []);
+  shownReviews = reviews;
+  if (!keepForm) { rvPhotos.forEach((p) => URL.revokeObjectURL(p.url)); rvPhotos = []; }
   const rated = reviews.map((r) => r.rating).filter((x) => x != null), a = avg(rated);
   const name = (() => { try { return localStorage.getItem("bakery-name") || ""; } catch { return ""; } })();
   const prevBody = keepForm ? $("rBody")?.value || "" : "";
@@ -416,6 +433,7 @@ async function openDetail(id, keepForm = false) {
         </div>
         <input id="rName" maxlength="40" placeholder="${esc(t("yourName"))}" value="${esc(prevName)}" autocomplete="nickname">
         <textarea id="rBody" rows="3" maxlength="1000" placeholder="${esc(t("yourReview"))}">${esc(prevBody)}</textarea>
+        <div class="rv-photos" id="rvPhotos">${rvPhotoTiles()}</div>
         <div class="row"><button class="btn accent" type="submit" id="rSubmit">${esc(t("submit"))}</button></div>
       </form>
       <ul class="reviews">
@@ -423,6 +441,7 @@ async function openDetail(id, keepForm = false) {
           <div class="r-head"><span class="r-name">${esc(rname(r.name))}</span>${r.rating != null ? `<span class="rate" aria-label="${esc(r.rating)}/5">${starStr(r.rating)}</span>` : ""}<span class="r-date">${esc(fmtDate(r.created_at))}</span>
           ${owner ? `<button class="link r-del" type="button" data-del="${esc(r.id)}">${esc(t("delete"))}</button>` : ""}</div>
           ${r.body ? `<p>${esc(r.body)}</p>` : ""}
+          ${(r.photos || []).length ? `<div class="r-photos">${r.photos.map((p, i) => `<button type="button" class="r-ph" data-full="${esc(store.url(p))}" aria-label="${esc(t("photoOf"))} ${i + 1}"><img src="${esc(store.url(p))}" alt="" loading="lazy"></button>`).join("")}</div>` : ""}
           ${renderReplies(r)}</li>`).join("") : `<li class="muted">${esc(t("noReviews"))}</li>`}
       </ul>
     </div>`;
@@ -441,6 +460,14 @@ function goSlide(delta) {
   const n = tr.children.length, i = Math.max(0, Math.min(n - 1, galleryIndex() + delta));
   tr.scrollTo({ left: i * tr.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 }
+
+// 评价表单里的照片 / photos attached to a new review
+function rvPhotoTiles() {
+  const tiles = rvPhotos.map((p, i) => `<div class="ph"><img src="${esc(p.url)}" alt=""><button type="button" class="ph-x" data-rvrm="${i}" aria-label="${esc(t("removePhoto"))}">×</button></div>`).join("");
+  const add = rvPhotos.length < 3 ? `<label class="ph ph-add"><span>${esc(t("addRvPhoto"))}<br><small>${esc(t("rvPhotoHint"))}</small></span><input id="rvPhoto" type="file" accept="image/*,.heic,.heif" multiple></label>` : "";
+  return tiles + add;
+}
+const redrawRvPhotos = () => { const el = $("rvPhotos"); if (el) el.innerHTML = rvPhotoTiles(); };
 
 // 评价下的回复 / replies under a review
 function renderReplies(r) {
@@ -526,6 +553,7 @@ function bind() {
   $("grid").onclick = (e) => { const c = e.target.closest(".card"); if (c) openDetail(c.dataset.id); };
   document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
   $("detail").addEventListener("close", () => { openId = null; replyOpen = null; });
+  $("lightbox").addEventListener("click", () => $("lightbox").close());
   $("detail").addEventListener("keydown", (e) => {
     if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key === "ArrowLeft") goSlide(-1);
@@ -599,6 +627,10 @@ function bind() {
       try { await store.delBread(b); $("detail").close(); toast(t("deleted")); refresh(); } catch (err) { console.error(err); toast(t("error")); }
       return;
     }
+    const full = e.target.closest("[data-full]");
+    if (full) { $("lbImg").src = full.dataset.full; return $("lightbox").showModal(); }
+    const rr = e.target.closest("[data-rvrm]");
+    if (rr) { const [p] = rvPhotos.splice(+rr.dataset.rvrm, 1); URL.revokeObjectURL(p.url); return redrawRvPhotos(); }
     const rb = e.target.closest("[data-reply]");
     if (rb) {
       replyOpen = rb.dataset.reply; replyDraft = { name: savedName(), body: "" };
@@ -616,8 +648,24 @@ function bind() {
     const del = e.target.closest("[data-del]");
     if (del) {
       if (!(await ask(t("confirmReview")))) return;
-      try { await store.delReview(del.dataset.del); toast(t("deleted")); refresh(); } catch (err) { console.error(err); toast(t("error")); }
+      const rv = shownReviews.find((x) => x.id === del.dataset.del) || { id: del.dataset.del };
+      try { await store.delReview(rv); toast(t("deleted")); refresh(); } catch (err) { console.error(err); toast(t("error")); }
     }
+  });
+  $("detailBody").addEventListener("change", async (e) => {
+    if (e.target.id !== "rvPhoto") return;
+    const files = [...e.target.files];
+    if (rvPhotos.length + files.length > 3) toast(t("rvTooMany"));
+    const take = files.slice(0, 3 - rvPhotos.length);
+    if (take.some(isHeic)) toast(t("converting"));
+    let bad = 0;
+    for (const f of take) {
+      const blob = await resizeImage(f, DEMO ? 800 : 1400);
+      if (!blob) { bad++; continue; }
+      rvPhotos.push({ blob, url: URL.createObjectURL(blob) });
+    }
+    redrawRvPhotos();
+    if (bad) toast(t("photoFail"));
   });
   // 记住正在写的回复，实时刷新时不丢 / keep the reply draft across live refreshes
   $("detailBody").addEventListener("input", (e) => {
@@ -646,8 +694,9 @@ function bind() {
     if (!name) return toast(t("needName"));
     const btn = $("rSubmit"); btn.disabled = true;
     try {
-      await store.addReview({ bread_id: openId, name, rating: myRating || null, body });
+      await store.addReview({ bread_id: openId, name, rating: myRating || null, body }, rvPhotos.map((p) => p.blob));
       try { localStorage.setItem("bakery-name", name); } catch {}
+      rvPhotos.forEach((p) => URL.revokeObjectURL(p.url)); rvPhotos = [];
       $("rBody").value = ""; myRating = 0; toast(t("thanks"));
       await refresh();
     } catch (err) { console.error(err); toast(t("error")); btn.disabled = false; }

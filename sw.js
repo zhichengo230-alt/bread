@@ -1,6 +1,6 @@
 // 离线缓存 / Offline cache
 // 每次修改网站文件后，把版本号加 1（例如 v2），朋友的手机才会拿到新版本。
-const CACHE = "bakery-v11";
+const CACHE = "bakery-v12";
 const SHELL = [
   "./", "./index.html", "./style.css", "./app.js", "./config.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png", "./icons/icon-maskable-512.png",

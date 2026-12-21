@@ -178,3 +178,15 @@ form[data-edlang="zh"] .ed-en, form[data-edlang="en"] .ed-zh { display: none; }
 .r-reply { min-height: 36px; padding: 6px 0; font-size: 14px; }
 .reply-form { margin-top: 10px; display: grid; gap: 8px; background: var(--field); border-radius: 12px; padding: 12px; }
 .reply-form input, .reply-form textarea { background: var(--card); }
+
+/* Review photos */
+.rv-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.rv-photos .ph-add { font-size: 13px; line-height: 1.3; }
+.rv-photos small { font-size: 11px; }
+.r-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.r-ph { border: 0; padding: 0; background: none; border-radius: 10px; overflow: hidden; width: 88px; height: 88px; }
+.r-ph img { width: 100%; height: 100%; object-fit: cover; }
+.r-ph:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+dialog.lightbox { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 92vh; }
+dialog.lightbox::backdrop { background: rgba(10, 6, 3, .85); }
+dialog.lightbox img { max-width: 96vw; max-height: 92vh; object-fit: contain; border-radius: 8px; cursor: zoom-out; }
